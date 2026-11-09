@@ -806,7 +806,7 @@ VIEWS.grlist = {
           });
           let msg = `ปิดงาน ${r.completed} รายการ`;
           if (r.already_completed) msg += ` · ปิดไปก่อนแล้ว ${r.already_completed} รายการ`;
-          if (r.skipped_missing_dates) msg += ` · ข้าม ${r.skipped_missing_dates} รายการ (ยังไม่มีวันที่รับ/กลับคลัง/WH RCV)`;
+          if (r.skipped_missing_dates) msg += ` · ข้าม ${r.skipped_missing_dates} รายการ (ยังไม่มีวันที่มอบหมาย/รับสินค้า/วันกลับคลัง)`;
           toast(msg);
           reload();
         } catch (e) { toast('ผิดพลาด: ' + e.message); btn.disabled = false; }
@@ -819,9 +819,9 @@ VIEWS.grlist = {
 
 function openGrComplete(o, reload) {
   const missing = [];
+  if (!o.assigned_at) missing.push('วันที่มอบหมาย');
   if (!o.received_date) missing.push('วันที่รับสินค้า');
   if (!o.returned_date) missing.push('วันกลับคลัง');
-  if (!o.gr_received_date) missing.push('วันที่ WH RCV');
   const canComplete = missing.length === 0;
 
   openModal(orderDetailHtml(o) + `
@@ -829,7 +829,7 @@ function openGrComplete(o, reload) {
       ตรวจสอบและเคลียร์ Remark ให้เรียบร้อยก่อนกดปิดงาน</div>` : ''}
     ${!canComplete ? `<div class="vchg-warn" style="background:#fff1f0;border-color:#ffccc7;color:#cf1322;margin-top:10px">
       ⚠️ <b>ยังปิดงานไม่ได้</b>: ขาดข้อมูล <b>${missing.join(', ')}</b><br/>
-      <small style="opacity:0.9">* ต้องมีข้อมูลวันที่รับสินค้า วันที่กลับคลัง และวันที่ WH RCV (นำเข้าจาก ReportRG) ครบทั้ง 3 รายการก่อนจึงจะปิดงานได้</small>
+      <small style="opacity:0.9">* ต้องมีข้อมูลวันที่มอบหมาย วันที่รับสินค้า และวันกลับคลัง ครบทั้ง 3 รายการก่อนจึงจะปิดงานได้</small>
     </div>` : ''}
     <hr/><label class="hint">แนบเอกสาร (ไม่บังคับ) แล้วปิดงานรายใบ — หรือใช้แท็บ "Upload ไฟล์ปิดงาน" เพื่อปิดจากไฟล์ ReportRG</label>
     <input id="cfile" type="file" class="in" ${!canComplete ? 'disabled' : ''}/>

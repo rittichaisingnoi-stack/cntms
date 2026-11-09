@@ -961,14 +961,14 @@ router.post('/:rgNo/complete', requireRole('gr'), upload.single('file'), async (
   if (!order) return res.status(404).json({ error: 'ไม่พบ Order' });
   if (order.status === 'completed') return res.status(400).json({ error: 'ออเดอร์นี้ปิดงานไปแล้ว' });
 
-  // ต้องมี วันที่รับ, วันที่กลับคลัง, วันที่ WH RCV ครบทั้ง 3 รายการ
+  // ต้องมี วันที่มอบหมาย, วันที่รับสินค้า, วันกลับคลัง ครบทั้ง 3 รายการ
   const missing = [];
+  if (!order.assigned_at) missing.push('วันที่มอบหมาย');
   if (!order.received_date) missing.push('วันที่รับสินค้า');
-  if (!order.returned_date) missing.push('วันที่กลับคลัง');
-  if (!order.gr_received_date) missing.push('วันที่ WH RCV');
+  if (!order.returned_date) missing.push('วันกลับคลัง');
   if (missing.length > 0) {
     return res.status(400).json({
-      error: `ไม่สามารถปิดงานได้: ขาดข้อมูล ${missing.join(', ')} (ต้องมีครบทั้ง วันที่รับสินค้า, วันที่กลับคลัง และ วันที่ WH RCV)`,
+      error: `ไม่สามารถปิดงานได้: ขาดข้อมูล ${missing.join(', ')} (ต้องมีครบทั้ง วันที่มอบหมาย, วันที่รับสินค้า และ วันกลับคลัง)`,
     });
   }
 
@@ -981,14 +981,19 @@ router.post('/:rgNo/complete', requireRole('gr'), upload.single('file'), async (
       return res.status(500).json({ error: 'อัปโหลดไฟล์ไม่สำเร็จ: ' + e.message });
     }
   }
-  // ใบที่เคยรับเข้าระบบแล้ว (ติด Remark) ใช้วันที่เข้าคลังจริงเป็นวันปิดงาน
+
+  const today = todayTH();
   const patch = {
     status: 'completed', updated_at: now(),
-    completed_date: order.gr_received_date,
+    gr_received_date: order.gr_received_date || today,
+    completed_date: today,
   };
   if (url) patch.completed_file_url = url;
   const { error } = await supabase.from('rg_headers').update(patch).eq('rg_no', req.params.rgNo);
   if (error) return res.status(500).json({ error: error.message });
+  if (!order.gr_received_date) {
+    await track(req.params.rgNo, 'gr_received', req.user.id, { note: 'ปิดงานจากระบบ' });
+  }
   await track(req.params.rgNo, 'completed', req.user.id, { note: url });
   res.json({ ok: true, completed_file_url: url });
 });
@@ -999,29 +1004,37 @@ router.post('/bulk-complete', requireRole('gr'), async (req, res) => {
   if (!Array.isArray(rg_nos) || !rg_nos.length) return res.status(400).json({ error: 'กรุณาเลือกออเดอร์' });
 
   const { data: targets, error: se } = await supabase
-    .from('rg_headers').select('rg_no, status, received_date, returned_date, gr_received_date').in('rg_no', rg_nos);
+    .from('rg_headers').select('rg_no, status, assigned_at, received_date, returned_date, gr_received_date').in('rg_no', rg_nos);
   if (se) return res.status(500).json({ error: se.message });
   const list = (targets || []).filter((t) => t.status !== 'completed');
   const already = (targets || []).length - list.length;
   if (!list.length) return res.status(400).json({ error: already ? 'งานที่เลือกปิดแล้วทั้งหมด' : 'ไม่พบออเดอร์ตามที่เลือก' });
 
-  // ต้องมี received_date, returned_date, gr_received_date ครบทั้ง 3 รายการ
-  const ready = list.filter((t) => t.received_date && t.returned_date && t.gr_received_date);
+  // ต้องมี assigned_at, received_date, returned_date ครบทั้ง 3 รายการ
+  const ready = list.filter((t) => t.assigned_at && t.received_date && t.returned_date);
   const skippedMissing = list.length - ready.length;
 
   if (!ready.length) {
     return res.status(400).json({
-      error: `ไม่สามารถปิดงานได้: ทั้ง ${list.length} รายการที่เลือก ยังขาดข้อมูลวันที่ (ต้องมีครบทั้ง วันที่รับสินค้า, วันที่กลับคลัง และ วันที่ WH RCV)`,
+      error: `ไม่สามารถปิดงานได้: ทั้ง ${list.length} รายการที่เลือก ยังขาดข้อมูลวันที่ (ต้องมีครบทั้ง วันที่มอบหมาย, วันที่รับสินค้า และ วันกลับคลัง)`,
     });
   }
 
+  const today = todayTH();
   let completed = 0;
   for (const t of ready) {
-    const completed_date = t.gr_received_date;
+    const gr_received_date = t.gr_received_date || today;
+    const completed_date = today;
     const { error } = await supabase.from('rg_headers')
-      .update({ status: 'completed', completed_date, updated_at: now() })
+      .update({ status: 'completed', gr_received_date, completed_date, updated_at: now() })
       .eq('rg_no', t.rg_no).neq('status', 'completed');
-    if (!error) { completed++; await track(t.rg_no, 'completed', req.user.id, { note: 'เคลียร์ Remark' }); }
+    if (!error) {
+      completed++;
+      if (!t.gr_received_date) {
+        await track(t.rg_no, 'gr_received', req.user.id, { note: 'ปิดงานจากระบบ' });
+      }
+      await track(t.rg_no, 'completed', req.user.id, { note: 'ปิดงาน' });
+    }
   }
   res.json({ completed, already_completed: already, skipped_missing_dates: skippedMissing });
 });
@@ -1042,14 +1055,17 @@ router.put('/:rgNo', requireRole('supervisor'), async (req, res) => {
   if (patch.status === 'completed') {
     const order = await loadOrder(req.params.rgNo);
     if (!order) return res.status(404).json({ error: 'ไม่พบ Order' });
+    const asgn = patch.assigned_at ?? order.assigned_at;
     const rec = patch.received_date ?? order.received_date;
     const ret = patch.returned_date ?? order.returned_date;
-    const wh = patch.gr_received_date ?? order.gr_received_date;
-    if (!rec || !ret || !wh) {
+    if (!asgn || !rec || !ret) {
       return res.status(400).json({
-        error: 'ไม่สามารถเปลี่ยนสถานะเป็นปิดงาน (completed) ได้: ต้องมีข้อมูล วันที่รับสินค้า, วันที่กลับคลัง และ วันที่ WH RCV ครบทั้ง 3 รายการ',
+        error: 'ไม่สามารถเปลี่ยนสถานะเป็นปิดงาน (completed) ได้: ต้องมีข้อมูล วันที่มอบหมาย, วันที่รับสินค้า และ วันกลับคลัง ครบทั้ง 3 รายการ',
       });
     }
+    const today = todayTH();
+    if (!patch.gr_received_date && !order.gr_received_date) patch.gr_received_date = today;
+    if (!patch.completed_date && !order.completed_date) patch.completed_date = today;
   }
 
   let { error } = await supabase.from('rg_headers').update(patch).eq('rg_no', req.params.rgNo);
