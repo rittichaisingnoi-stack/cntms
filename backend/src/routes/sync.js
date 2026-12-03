@@ -41,6 +41,8 @@ async function requireBotOrSupervisor(req, res, next) {
   });
 }
 
+const SYNCABLE_STATUSES = ['pending', 'assigned_vendor'];
+
 // POST /api/sync/sql01-pickup
 // Body: { rows: [{ SHIP_TO, PROVINCE, DISTRICT, REMARK_TP }, ...], dryRun?: boolean }
 router.post('/sql01-pickup', requireBotOrSupervisor, async (req, res) => {
@@ -53,11 +55,12 @@ router.post('/sql01-pickup', requireBotOrSupervisor, async (req, res) => {
     const today = todayBangkokStr();
     const index = buildSql01Index(rows, today);
 
-    // ดึงเฉพาะใบงาน RG ที่ยังไม่มีแผนเข้ารับ (ห้ามอัปเดตทับใบงานที่มีค่าอยู่แล้ว)
+    // ดึงเฉพาะใบงาน RG ที่ยังไม่มีแผนเข้ารับ และอยู่ในสถานะ รอจัดพื้นที่ (pending) หรือ มอบหมายแล้ว (assigned_vendor) เท่านั้น
     const { data: pendingOrders, error: loadErr } = await supabase
       .from('rg_headers')
       .select('rg_no, sold_to, province, district, plan_pickup_date, status')
-      .is('plan_pickup_date', null);
+      .is('plan_pickup_date', null)
+      .in('status', SYNCABLE_STATUSES);
 
     if (loadErr) throw loadErr;
 
@@ -97,7 +100,8 @@ router.post('/sql01-pickup', requireBotOrSupervisor, async (req, res) => {
           .from('rg_headers')
           .update(payload)
           .eq('rg_no', u.rg_no)
-          .is('plan_pickup_date', null);
+          .is('plan_pickup_date', null)
+          .in('status', SYNCABLE_STATUSES);
 
         // กันกรณีฐานข้อมูลยังไม่ได้รัน migration เพิ่มคอลัมน์ plan_pickup_source
         if (upErr && !sourceColumnMissing && /plan_pickup_source/i.test(upErr.message || '')) {
@@ -106,7 +110,8 @@ router.post('/sql01-pickup', requireBotOrSupervisor, async (req, res) => {
             .from('rg_headers')
             .update({ plan_pickup_date: u.plan_pickup_date, updated_at: nowIso })
             .eq('rg_no', u.rg_no)
-            .is('plan_pickup_date', null);
+            .is('plan_pickup_date', null)
+            .in('status', SYNCABLE_STATUSES);
           upErr = retry.error;
         }
 
