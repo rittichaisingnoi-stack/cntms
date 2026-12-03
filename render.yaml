@@ -14,3 +14,5 @@ services:
         sync: false        # ใส่ค่าเองในหน้า Render dashboard
       - key: SUPABASE_SERVICE_KEY
         sync: false        # ใส่ค่าเองในหน้า Render dashboard
+      - key: SQL01_BOT_KEY
+        sync: false        # รหัสลับสำหรับบอทซิงก์แผนเข้ารับจาก sql01

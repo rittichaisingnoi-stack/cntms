@@ -21,3 +21,7 @@ Thumbs.db
 
 # สำเนาสำรองก่อนแก้ไฟล์ (เก็บไว้ในเครื่องเท่านั้น — git history ทำหน้าที่นี้อยู่แล้ว)
 backup/
+
+# bot config (contains botKey / local paths) & logs
+bot/config.json
+bot/logs/

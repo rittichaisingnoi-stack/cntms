@@ -414,7 +414,7 @@ VIEWS.myjobs = {
             <td>${esc(o.district || '-')}</td>
             <td>${esc(o.province || '-')}</td>
             <td class="num">${o.qty_boxes ?? 0}</td>
-            ${dcell(o.rg_date)}${dcell(o.assigned_at)}${dcell(o.plan_pickup_date)}${planReturnCell(o)}${dcell(o.received_date)}${dcell(o.returned_date)}
+            ${dcell(o.rg_date)}${dcell(o.assigned_at)}${planPickupCell(o)}${planReturnCell(o)}${dcell(o.received_date)}${dcell(o.returned_date)}
             <td class="l">${noteCats(o)}</td></tr>`);
           const cb = $('.osel', tr);
           const setRow = () => { cb.checked ? selected.add(o.rg_no) : selected.delete(o.rg_no); tr.classList.toggle('on', cb.checked); syncGroupChk(g, items); syncSelAll(); updateBar(); };
@@ -979,6 +979,22 @@ VIEWS.orders = {
   },
 };
 
+function planPickupInline(o) {
+  if (!o.plan_pickup_date) return '<span class="muted">-</span>';
+  const dt = fmtDate(o.plan_pickup_date);
+  if (o.plan_pickup_source === 'sql01_ship_to') {
+    return `<span class="pdate-wrap" title="จับคู่อัตโนมัติจาก Ship To (sql01)"><span class="pdot ship"></span>${dt}</span>`;
+  }
+  if (o.plan_pickup_source === 'sql01_district') {
+    return `<span class="pdate-wrap" title="จับคู่อัตโนมัติจาก จังหวัด + อำเภอ (sql01)"><span class="pdot dist"></span>${dt}</span>`;
+  }
+  return dt;
+}
+
+function planPickupCell(o) {
+  return `<td class="dt">${planPickupInline(o)}</td>`;
+}
+
 function planReturnCell(o) {
   if (!o.plan_return_date) return '<td class="dt"><span class="muted">-</span></td>';
   // หากนำกลับคลังแล้ว หรือ ปิดงานแล้ว ไม่ต้องเตือนสถานะค้าง
@@ -1048,7 +1064,7 @@ function ordersTable(data, onRowClick, select, opt = {}) {
       <td>${esc(o.province || '-')}</td>
       <td class="num">${o.qty_boxes ?? 0}</td>
       <td class="num">${o.qty_pieces ?? 0}</td>
-      ${dcell(o.rg_date)}${dcell(o.assigned_at)}${dcell(o.plan_pickup_date)}${planReturnCell(o)}${dcell(o.received_date)}${dcell(o.returned_date)}${dcell(o.completed_date)}
+      ${dcell(o.rg_date)}${dcell(o.assigned_at)}${planPickupCell(o)}${planReturnCell(o)}${dcell(o.received_date)}${dcell(o.returned_date)}${dcell(o.completed_date)}
       <td class="edit">✏️</td></tr>`);
     // ปุ่มเปลี่ยน Vendor — กันไม่ให้ไปเปิดโมดัลแก้ไข/ติ๊ก checkbox ของแถว
     const vbtn = withVendor ? $('.vchg', tr) : null;
@@ -2796,7 +2812,7 @@ function orderDetailHtml(o) {
     <div class="kv"><span>จำนวน</span><span>${o.qty_boxes ?? 0} กล่อง · ${o.qty_pieces ?? 0} ชิ้น</span></div>
     ${o.gr_remark ? `<div class="kv"><span>Remark (คลัง)</span><span class="gr-remark">${esc(o.gr_remark)}</span></div>` : ''}
     <div class="kv"><span>วันที่มอบหมาย</span><span>${o.assigned_at ? fmtDate(o.assigned_at) : '-'}</span></div>
-    <div class="kv"><span>แผนนัดเข้ารับ</span><span>${o.plan_pickup_date ? fmtDate(o.plan_pickup_date) : '-'}</span></div>
+    <div class="kv"><span>แผนนัดเข้ารับ</span><span>${planPickupInline(o)}</span></div>
     <div class="kv"><span>แผนนัดส่งกลับ</span><span>${o.plan_return_date ? fmtDate(o.plan_return_date) : '-'}</span></div>
     <div class="kv"><span>วันที่รับสินค้า</span><span>${o.received_date ? fmtDate(o.received_date) : '-'}</span></div>
     <div class="kv"><span>วันกลับคลัง</span><span>${o.returned_date ? fmtDate(o.returned_date) : '-'}</span></div>

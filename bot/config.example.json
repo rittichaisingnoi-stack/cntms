@@ -1,0 +1,9 @@
+{
+  "apiUrl": "https://YOUR-CNTMS-DOMAIN.onrender.com/api/sync/sql01-pickup",
+  "botKey": "CHANGE_ME_TO_MATCH_SQL01_BOT_KEY_IN_SERVER",
+  "sourceType": "access",
+  "accessFilePath": "C:\\Path\\To\\YourDatabase.accdb",
+  "connectionString": "",
+  "csvFilePath": "",
+  "query": "SELECT SHIP_TO, PROVINCE, DISTRICT, REMARK_TP FROM V_ShipInvoice_Summary WHERE REMARK_TP IS NOT NULL"
+}

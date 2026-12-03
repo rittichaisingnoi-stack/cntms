@@ -12,16 +12,18 @@ import adminRoutes from './routes/admin.js';
 import dashboardRoutes from './routes/dashboard.js';
 import kpiRoutes from './routes/kpi.js';
 import lookupRoutes from './routes/lookup.js';
+import syncRoutes from './routes/sync.js';
 import { requireAuth } from './lib/auth.js';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const app = express();
 
 app.use(cors());
-app.use(express.json());
+app.use(express.json({ limit: '25mb' }));
 
 app.get('/api/health', (_req, res) => res.json({ ok: true, service: 'cntms', time: new Date().toISOString() }));
 app.use('/api/auth', authRoutes);
+app.use('/api/sync', syncRoutes);
 app.use('/api/rg', requireAuth, rgRoutes);
 app.use('/api/pdf', requireAuth, pdfRoutes);
 app.use('/api/orders', requireAuth, ordersRoutes);

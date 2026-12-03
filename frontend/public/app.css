@@ -319,6 +319,11 @@ small{color:var(--muted);font-weight:400}
 .otable td.st,.otable th.st{width:1%;padding-left:8px;padding-right:8px}
 .otable td.dt,.otable th.dt{font-variant-numeric:tabular-nums;padding-left:8px;padding-right:8px}
 .otable td.dt{color:var(--muted);font-size:12px}
+/* จุดสีบ่งบอกแหล่งที่มาของแผนเข้ารับจาก sql01 (เขียว = Ship To, ส้ม = จังหวัด+อำเภอ) */
+.pdot{display:inline-block;width:8px;height:8px;border-radius:50%;margin-right:5px;vertical-align:middle;flex-shrink:0}
+.pdot.ship{background:#16a34a;box-shadow:0 0 0 2px rgba(22,163,74,.18)}
+.pdot.dist{background:#f97316;box-shadow:0 0 0 2px rgba(249,115,22,.18)}
+.pdate-wrap{display:inline-flex;align-items:center;white-space:nowrap}
 /* คอลัมน์รหัส (Sold To Code / Ship To Code) — แคบพอดี ตัวเลขเรียงตรง */
 .otable td.code,.otable th.code{font-variant-numeric:tabular-nums;width:1%;padding-left:8px;padding-right:8px}
 .otable td.code{color:var(--muted);font-size:12px}
