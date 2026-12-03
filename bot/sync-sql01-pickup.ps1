@@ -143,6 +143,13 @@ try {
 
   Write-Log ("เสร็จสิ้น: pending={0}, updated={1} (ShipTo={2}, จังหวัด+อำเภอ={3}, unmatched={4})" -f `
     $resp.pendingOrders, $resp.updated, $resp.matchedByShipTo, $resp.matchedByDistrict, $resp.unmatched)
+  if ($resp.matchedItems -and $resp.matchedItems.Count -gt 0) {
+    foreach ($item in $resp.matchedItems) {
+      $srcLabel = if ($item.plan_pickup_source -eq 'sql01_ship_to') { 'ShipTo' } else { 'จังหวัด+อำเภอ' }
+      Write-Log ("  - RG {0} | ShipTo={1} | {2}/{3} -> แผนเข้ารับ {4} ({5})" -f `
+        $item.rg_no, $item.sold_to, $item.province, $item.district, $item.plan_pickup_date, $srcLabel)
+    }
+  }
   if ($resp.warning) {
     Write-Log "คำเตือนจากเซิร์ฟเวอร์: $($resp.warning)"
   }

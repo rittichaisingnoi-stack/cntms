@@ -70,7 +70,13 @@ router.post('/sql01-pickup', requireBotOrSupervisor, async (req, res) => {
       if (!match) continue;
       if (match.plan_pickup_source === PICKUP_SOURCE_SHIP_TO) matchedByShipTo += 1;
       else if (match.plan_pickup_source === PICKUP_SOURCE_DISTRICT) matchedByDistrict += 1;
-      updates.push({ rg_no: order.rg_no, ...match });
+      updates.push({
+        rg_no: order.rg_no,
+        sold_to: order.sold_to || null,
+        province: order.province || null,
+        district: order.district || null,
+        ...match,
+      });
     }
 
     let updated = 0;
@@ -123,6 +129,7 @@ router.post('/sql01-pickup', requireBotOrSupervisor, async (req, res) => {
       matchedByDistrict,
       unmatched: (pendingOrders || []).length - updates.length,
       updated: dryRun ? 0 : updated,
+      matchedItems: updates,
       ...(sourceColumnMissing
         ? { warning: 'ยังไม่ได้รัน backend/db/sql01_pickup_source.sql ในฐานข้อมูล จึงยังไม่สามารถบันทึกสัญลักษณ์แหล่งที่มาได้' }
         : {}),
